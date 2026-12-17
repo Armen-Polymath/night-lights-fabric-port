@@ -24,3 +24,17 @@ java {
 }
 tasks.withType(JavaCompile).configureEach { options.release = 25 }
 tasks.withType(Jar).configureEach { from('LICENSE.txt', 'COPYING', 'COPYING.LESSER', 'NOTICE.md') }
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'nightlights-test'
+        enableClientGameTests = true
+        eula = true
+    }
+}
+if (providers.gradleProperty('rendererMods').isPresent()) {
+    dependencies {
+        gametestRuntimeOnly fileTree(providers.gradleProperty('rendererMods').get()) { include '*.jar' }
+    }
+}
