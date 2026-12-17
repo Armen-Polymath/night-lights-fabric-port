@@ -3,14 +3,17 @@
   "id": "nightlights",
   "version": "${version}",
   "name": "Night Lights",
-  "description": "",
+  "description": "Unofficial Minecraft 26.3 compatibility port of Night Lights.",
   "authors": [
     "samgj15",
     "Joosh",
     "Flechazo"
   ],
-  "contact": {},
-  "license": "LGPLv3",
+  "contact": {
+    "homepage": "https://modrinth.com/mod/nightlights",
+    "sources": "https://github.com/Armen-Polymath/night-lights-fabric-port"
+  },
+  "license": "LGPL-3.0-only",
   "icon": "nightlights.png",
   "environment": "*",
   "entrypoints": {
@@ -25,9 +28,9 @@
     "nightlights.mixins.json"
   ],
   "depends": {
-    "fabricloader": "*",
-    "minecraft": "~26.1-",
+    "fabricloader": ">=${loader}",
+    "minecraft": "${game}",
     "java": ">=25",
-    "fabric-api": "*"
+    "fabric-api": ">=${api}"
   }
 }
