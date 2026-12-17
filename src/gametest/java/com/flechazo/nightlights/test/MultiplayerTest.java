@@ -35,9 +35,19 @@ final class MultiplayerTest {
         }
         context.waitFor(c -> c.level.getBlockState(lamp).getLightEmission() == 13
                 && c.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, lamp.east()) == 12, 6000);
+        context.waitFor(c -> c.gui.screen() == null, 6000);
+        context.runOnClient(c -> { if (!c.gui.hud.isHidden()) c.gui.hud.toggle(); });
+        context.waitTicks(12);
         context.takeScreenshot("multiplayer");
         System.out.println("NL_MULTIPLAYER_VERIFIED");
         context.waitFor(c -> c.player.getInventory().contains(
                 new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND)), 6000);
+        context.runOnClient(client -> {
+            client.level.disconnect(net.minecraft.network.chat.Component.literal("Test finished"));
+            client.disconnectWithSavingScreen();
+        });
+        context.waitFor(c -> c.level == null);
+        context.waitTicks(2);
+        context.setScreen(TitleScreen::new);
     }
 }

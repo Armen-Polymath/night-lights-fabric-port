@@ -58,11 +58,26 @@ public final class ParityTest implements FabricClientGameTest {
                 level.setBlockAndUpdate(SWITCH.below(), Blocks.STONE.defaultBlockState());
                 level.setBlockAndUpdate(SWITCH, block("frog_red").defaultBlockState());
             });
-            for (int emission : new int[]{8, 13, 0, 8}) {
-                context.waitFor(client -> client.level.getBlockState(SWITCH).getLightEmission() == emission
-                        && client.level.getBrightness(LightLayer.BLOCK, SWITCH.east()) == Math.max(0, emission - 1));
+            context.waitFor(client -> client.level.getBrightness(LightLayer.BLOCK, SWITCH.east()) == 7);
+            context.waitTicks(10);
+            var sounds = new java.util.concurrent.ConcurrentLinkedQueue<net.minecraft.client.resources.sounds.SoundInstance>();
+            net.minecraft.client.sounds.SoundEventListener listener = (sound, event, range) -> {
+                if (sound.getIdentifier().getPath().startsWith("block.stone_button.click_")) sounds.add(sound);
+            };
+            context.runOnClient(c -> c.getSoundManager().addListener(listener));
+            for (int emission : new int[]{13, 0, 8}) {
                 world.getServer().runOnServer(server -> interact(server.getPlayerList().getPlayers().getFirst(), SWITCH));
+                context.waitFor(client -> client.level.getBlockState(SWITCH).getLightEmission() == emission
+                        && client.level.getBrightness(LightLayer.BLOCK, SWITCH.east()) == Math.max(0, emission - 1)
+                        && !sounds.isEmpty());
+                var sound = sounds.remove();
+                // Vanilla random/click scales the event volume by 0.3 and the pitch by 0.5 or 0.6.
+                float expectedPitch = (0.5F + emission * 0.03F) * (emission == 0 ? 0.5F : 0.6F);
+                check(sound.getIdentifier().getPath().equals("block.stone_button.click_" + (emission == 0 ? "off" : "on"))
+                        && Math.abs(sound.getVolume() - 0.18F) < 0.001F
+                        && Math.abs(sound.getPitch() - expectedPitch) < 0.001F, sound.getIdentifier());
             }
+            context.runOnClient(c -> c.getSoundManager().removeListener(listener));
             world.getServer().runOnServer(server -> {
                 var player = server.getPlayerList().getPlayers().getFirst();
                 player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(block("octopus_lime")));
@@ -149,6 +164,26 @@ public final class ParityTest implements FabricClientGameTest {
             check(state.is(block) && state.getValue((block instanceof CeilingLightBlock ? CeilingLightBlock.FACING : AbstractNightLightBlock.FACING)) ==
                     player.getDirection().getOpposite(), "placement " + id);
             check(state.getLightEmission() == (ceiling ? 10 : 8), id);
+            var facingProperty = ceiling ? CeilingLightBlock.FACING : AbstractNightLightBlock.FACING;
+            for (var direction : Direction.Plane.HORIZONTAL) {
+                var oriented = state.setValue(facingProperty, direction);
+                var shape = oriented.getShape(level, pos).bounds();
+                if (ceiling) {
+                    var expected = switch (direction) {
+                        case NORTH -> Block.box(0, 5, 15, 16, 16, 16);
+                        case SOUTH -> Block.box(0, 5, 0, 16, 16, 1);
+                        case WEST -> Block.box(15, 5, 0, 16, 16, 16);
+                        case EAST -> Block.box(0, 5, 0, 1, 16, 16);
+                        default -> throw new AssertionError(direction);
+                    };
+                    check(shape.equals(expected.bounds()), id);
+                } else {
+                    int height = id.getPath().startsWith("octopus_") ? 6 : 9;
+                    check(shape.equals(Block.box(3, 0, 3, 13, height, 13).bounds()), id);
+                    check(oriented.getCollisionShape(level, pos).bounds().equals(shape), id);
+                    check(oriented.rotate(Rotation.CLOCKWISE_90) == oriented, id);
+                }
+            }
             interact(player, pos);
             check(level.getBlockState(pos).getLightEmission() == (ceiling ? 10 : 13), id);
             if (ceiling) {

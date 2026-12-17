@@ -1,5 +1,6 @@
 """Run two graphical clients and a packaged dedicated server on loopback."""
 import argparse
+import os
 import queue
 import re
 import shutil
@@ -15,7 +16,8 @@ class LoggedProcess:
     def __init__(self, args, folder):
         self.lines = queue.Queue()
         self.process = subprocess.Popen(args, cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                                        env={**os.environ, "ALSOFT_DRIVERS": "null"})
         self.log = folder / "test.log"
         threading.Thread(target=self.read, daemon=True).start()
 
@@ -29,12 +31,13 @@ class LoggedProcess:
 
     def wait(self, pattern):
         deadline = time.monotonic() + 180
-        while True:
+        while time.monotonic() < deadline:
             line = self.lines.get(timeout=max(0.01, deadline - time.monotonic()))
             if line is None:
                 raise RuntimeError(f"Exited before {pattern}, see {self.log}")
             if match := re.search(pattern, line):
                 return match
+        raise TimeoutError(f"Timed out waiting for {pattern}, see {self.log}")
 
     def send(self, command):
         self.process.stdin.write(command + "\n")
@@ -72,7 +75,7 @@ def main():
         for name in ("LightActor", "LightObserver"):
             folder = run / name
             folder.mkdir()
-            args = ["java", "-Xmx2G", "-Dfabric.client.gametest",
+            args = ["java", "-Xmx2G", "-XX:StackShadowPages=32", "-Dfabric.client.gametest",
                     f"-Dfabric.client.gametest.testModResourcesPath={root / 'src/gametest/resources'}",
                     f"-Dfabric.dli.config={root / '.gradle/loom-cache/launch.cfg'}",
                     "-Dfabric.dli.env=client", "-Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient",
@@ -82,7 +85,7 @@ def main():
             clients.append(LoggedProcess(args, folder))
             server.wait(name + " joined the game")
         for command in ("forceload add 0 0", "gamemode creative @a", "tp LightActor 0.5 100 2.5 180 32",
-                        "tp LightObserver 2.5 100 3.5 145 18", "fill -2 99 -2 4 99 5 stone",
+                        "tp LightObserver 2.5 100 4.5 135 0", "fill -2 99 -2 4 99 5 stone",
                         "fill -2 100 -2 4 104 5 air", "setblock 0 100 0 nightlights:frog_red",
                         "item replace entity LightActor armor.head with nightlights:frog_red"):
             server.send(command)

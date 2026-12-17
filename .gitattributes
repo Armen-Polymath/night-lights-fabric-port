@@ -1,0 +1,14 @@
+# Match the published 26.1 resource bytes on every checkout and in source archives.
+src/main/resources/assets/**/*.json text eol=crlf
+src/main/resources/data/**/*.json text eol=crlf
+*.bbmodel -text
+*.png -text
+*.jar -text
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+src/main/resources/fabric.mod.json text eol=lf
+src/main/resources/nightlights.mixins.json text eol=lf
+LICENSE.txt text eol=crlf
+COPYING text eol=lf
+COPYING.LESSER text eol=lf
+NOTICE.md text eol=lf
